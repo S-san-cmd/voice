@@ -11,7 +11,7 @@ from PIL import Image, ImageDraw, ImageFont
 import feature_extractor
 import rule_classifier
 import ml_classifier
-
+importlib.reload(ml_classifier)
 
 from feature_extractor import extract_features
 from rule_classifier import classify_voice, evaluate_voice_quality
@@ -19,7 +19,7 @@ from ml_classifier import load_model, predict_voice, get_last_load_error
 import gc
 
 @st.cache_resource
-def get_cached_model():
+def get_cached_model(model_signature):
     return load_model()
 
 
@@ -112,7 +112,13 @@ if audio_source is not None:
             else:
                 result, reasons = classify_voice(features)
                 
-                ai_model = get_cached_model()
+                portable_path = getattr(ml_classifier, "PORTABLE_MODEL_PATH", "")
+                model_sig = (
+                    os.path.getmtime(portable_path)
+                    if portable_path and os.path.exists(portable_path)
+                    else "fallback"
+                )
+                ai_model = get_cached_model(model_sig)
                 app_url = "https://q8nrqzqtgxkukxmyxoxym5.streamlit.app"
                 
                 # メモリ解放
