@@ -15,7 +15,7 @@ import ml_classifier
 
 from feature_extractor import extract_features
 from rule_classifier import classify_voice, evaluate_voice_quality
-from ml_classifier import load_model, predict_voice
+from ml_classifier import load_model, predict_voice, get_last_load_error
 import gc
 
 @st.cache_resource
@@ -191,7 +191,12 @@ if audio_source is not None:
                     st.write(f"すべての確信度: {prob_str}")
                 else:
                     st.subheader(f"推定結果: {result}")
-                    st.info("💡 学習データ（datasetフォルダ）を追加して train_model.py を実行すると、AI判定が有効になります！")
+                    load_err = get_last_load_error()
+                    if load_err:
+                        st.error("AIモデルの読み込みに失敗したため、ルールベース判定にフォールバックしました。")
+                        st.code(load_err)
+                    else:
+                        st.info("💡 学習データ（datasetフォルダ）を追加して train_model.py を実行すると、AI判定が有効になります！")
                     
                     for reason in reasons:
                         st.write(f"- {reason}")
@@ -303,7 +308,7 @@ if audio_source is not None:
                         x=[features['f0_median']], 
                         y=[features['f2_median']],
                         mode='markers+text',
-                        marker=dict(color='black', size=12, symbol='star'),
+                        marker=dict(color='#ff4b4b', size=14, symbol='star', line=dict(color='white', width=1.5)),
                         text=["Your Voice"],
                         textposition="top center",
                         name="解析対象の声"
