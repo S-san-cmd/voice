@@ -3,6 +3,7 @@ from parselmouth.praat import call
 import librosa
 import numpy as np
 import os
+import gc
 import tempfile
 import traceback
 import subprocess
@@ -24,7 +25,8 @@ def extract_features(filepath):
         with tempfile.NamedTemporaryFile(delete=False, suffix=".wav") as tmp_wav:
             clean_wav_path = tmp_wav.name
             
-        cmd = [ffmpeg_exe, "-y", "-i", filepath, "-acodec", "pcm_s16le", "-ac", "1", clean_wav_path]
+        # Streamlit Cloud (1GB RAM) での OOM 防止のため、最大60秒・モノラル16bitPCMに制限して変換
+        cmd = [ffmpeg_exe, "-y", "-i", filepath, "-vn", "-t", "60", "-acodec", "pcm_s16le", "-ac", "1", clean_wav_path]
         subprocess.run(cmd, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         
         # Load sound via praat
@@ -86,13 +88,7 @@ def extract_features(filepath):
         # Jitter/Shimmer can return string "undefined" if no periods found
         if isinstance(localJitter, str): localJitter = 0.0
         if isinstance(localShimmer, str): localShimmer = 0.0
-        
-        # MFCC (using librosa directly from the clean WAV file)
-        y, sr = librosa.load(clean_wav_path, sr=None)
-        mfccs = librosa.feature.mfcc(y=y, sr=sr, n_mfcc=20)
-        mfcc_mean = np.mean(mfccs, axis=1).tolist()
-        mfcc_std = np.std(mfccs, axis=1).tolist()
-        
+
         # LTAS (Long Term Average Spectrum) for amplitude features
         try:
             ltas = call(sound, "To Ltas", 1) # Bin size 1 Hz
@@ -110,11 +106,24 @@ def extract_features(filepath):
             a1_db = get_peak_db(f1_median)
             a2_db = get_peak_db(f2_median)
             a3_db = get_peak_db(f3_median)
+            del ltas
         except:
             h1_db, a1_db, a2_db, a3_db = 0.0, 0.0, 0.0, 0.0
 
+        # librosa を読み込む前に Praat オブジェクトを解放してピークメモリを抑える
+        del pointProcess, harmonicity, formant, pitch, sound
+        gc.collect()
+
+        # MFCC (using librosa directly from the clean WAV file)
+        y, sr = librosa.load(clean_wav_path, sr=None)
+        mfccs = librosa.feature.mfcc(y=y, sr=sr, n_mfcc=20)
+        mfcc_mean = np.mean(mfccs, axis=1).tolist()
+        mfcc_std = np.std(mfccs, axis=1).tolist()
+        del y, mfccs
+
         # 一時作成したWAVファイルの削除
         os.remove(clean_wav_path)
+        gc.collect()
         
         features = {
             "f0_mean": float(f0_mean),

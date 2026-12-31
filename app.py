@@ -4,14 +4,12 @@ import plotly.express as px
 import plotly.graph_objects as go
 import os
 import tempfile
-import importlib
 import urllib.parse
 import io
 from PIL import Image, ImageDraw, ImageFont
 import feature_extractor
 import rule_classifier
 import ml_classifier
-importlib.reload(ml_classifier)
 
 from feature_extractor import extract_features
 from rule_classifier import classify_voice, evaluate_voice_quality
